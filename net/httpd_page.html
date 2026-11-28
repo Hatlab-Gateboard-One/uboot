@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Web Uboot</title>
+<style>
+:root{
+  --bg:#0d1117;--panel:#161b22;--panel2:#21262d;--line:#30363d;
+  --tx:#e6edf3;--dim:#8b949e;--acc:#58a6ff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;
+  --mono:ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
+  --rad:10px;--shadow:0 1px 3px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);
+  font:14px/1.7 system-ui,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  display:flex;min-height:100vh}
+aside{width:220px;background:var(--panel);border-right:1px solid var(--line);
+  padding:20px 0;display:flex;flex-direction:column;flex-shrink:0;position:sticky;top:0;height:100vh}
+aside h1{font-size:16px;font-weight:600;margin:0 20px;letter-spacing:.3px;
+  display:flex;align-items:center;gap:8px}
+aside h1 svg{flex-shrink:0}
+nav{margin-top:18px;flex:1}
+nav button{display:flex;width:100%;text-align:left;background:none;border:0;
+  color:var(--dim);padding:9px 20px;font:inherit;cursor:pointer;gap:10px;
+  align-items:center;border-left:2px solid transparent;transition:color .1s}
+nav button:hover{color:var(--tx)}
+nav button.on{color:var(--tx);border-left-color:var(--acc);background:linear-gradient(90deg,rgba(88,166,255,.08),transparent)}
+nav svg{flex-shrink:0;opacity:.9}
+main{flex:1;padding:28px 36px;max-width:960px;min-width:0}
+section{display:none}
+section.on{display:block;animation:fade .12s ease-out}
+@keyframes fade{from{opacity:.4;transform:translateY(2px)}to{opacity:1}}
+h2{font-size:18px;font-weight:600;margin:0 0 4px}
+.hint{color:var(--dim);margin:0 0 20px;font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);
+  box-shadow:var(--shadow);padding:18px 20px;margin:14px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0;align-items:center}
+input[type=file]{display:none}
+label.btn,button.btn,select.btn{background:var(--panel2);border:1px solid var(--line);color:var(--tx);
+  padding:7px 16px;border-radius:7px;cursor:pointer;font:inherit;display:inline-flex;
+  align-items:center;gap:7px;transition:border-color .1s,background .1s}
+label.btn:hover,button.btn:hover,select.btn:hover{border-color:var(--acc)}
+button.btn.pri{background:rgba(88,166,255,.15);border-color:rgba(88,166,255,.5);color:var(--acc);font-weight:600}
+button.btn.pri:hover{background:rgba(88,166,255,.25)}
+button.btn.danger{background:rgba(248,81,73,.12);border-color:rgba(248,81,73,.5);color:var(--bad)}
+button.btn.danger:hover{background:rgba(248,81,73,.2)}
+.chk{display:flex;align-items:center;gap:7px;color:var(--dim);font-size:13px;cursor:pointer}
+.file{font-family:var(--mono);font-size:12px;color:var(--dim);
+  max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:14px 0 8px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);border-radius:3px;transition:width .15s}
+.stat{font-size:13px;color:var(--dim);min-height:20px}
+.stat.err{color:var(--bad)}
+.log{background:#010409;border:1px solid var(--line);border-radius:8px;padding:12px 14px;
+  font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-all;
+  overflow:auto;margin-top:10px}
+.log .s{color:var(--warn)}.log .r{color:var(--ok)}.log .f{color:var(--bad)}.log .o{color:var(--dim)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td{border-bottom:1px solid var(--line);padding:7px 10px;vertical-align:top}
+tr:last-child td{border-bottom:0}
+td:first-child{color:var(--dim);white-space:nowrap;width:130px}
+td.v{font-family:var(--mono);font-size:12px;word-break:break-all}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim);
+  box-shadow:0 0 0 3px rgba(139,148,158,.15)}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(63,185,80,.15)}
+.dot.busy{background:var(--warn);box-shadow:0 0 0 3px rgba(210,153,34,.15);animation:bl 1s infinite}
+.dot.dead{background:var(--bad);box-shadow:0 0 0 3px rgba(248,81,73,.15)}
+@keyframes bl{50%{opacity:.35}}
+#hb{position:fixed;top:14px;right:20px;font-size:12px;color:var(--dim);display:flex;
+  align-items:center;gap:12px;z-index:10;background:rgba(13,17,23,.75);backdrop-filter:blur(6px);
+  padding:7px 8px 7px 14px;border:1px solid var(--line);border-radius:99px}
+#hb button{padding:3px 14px;font-size:12px;border-radius:99px}
+.warnbox{border:1px solid rgba(210,153,34,.5);background:rgba(210,153,34,.08);color:var(--warn);
+  border-radius:8px;padding:9px 14px;font-size:13px;margin:12px 0}
+.ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.klabel{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);margin-bottom:3px}
+.kval{font-family:var(--mono);font-size:14px;word-break:break-all}
+.loghead{display:flex;align-items:center;justify-content:space-between;margin-top:22px}
+#rb-overlay{position:fixed;inset:0;background:rgba(13,17,23,.82);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;z-index:99}
+#rb-overlay.on{display:flex}
+.spinner{width:44px;height:44px;border:3px solid var(--panel2);border-top-color:var(--acc);
+  border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#rb-text{font-size:15px;color:var(--tx)}
+#rb-sub{font-size:12px;color:var(--dim)}
+.loghead h3{font-size:13px;color:var(--dim);font-weight:600;margin:0;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<aside>
+  <h1><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h4v6H6z" fill="#58a6ff" stroke="none"/><path d="M13 9h5M13 12h5M13 15h3"/></svg>Web Uboot</h1>
+  <nav id="nav">
+    <button data-s="info" class="on"><svg class=ic viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.2v.1"/></svg>设备信息</button>
+    <button data-s="flash"><svg class=ic viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M4 17v3h16v-3"/></svg>日常刷机</button>
+    <button data-s="try"><svg class=ic viewBox="0 0 24 24"><path d="M5 12l14-7-4 7 4 7z"/></svg>试跑固件</button>
+    <button data-s="bios"><svg class=ic viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>引导升级</button>
+    <button data-s="factory"><svg class=ic viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>出厂数据</button>
+    <button data-s="console"><svg class=ic viewBox="0 0 24 24"><path d="M4 17l6-5-6-5M12 19h8"/></svg>串口调试</button>
+    <button data-s="backup"><svg class=ic viewBox="0 0 24 24"><path d="M12 3v11M8 10l4 4 4-4M4 17v3h16v-3"/></svg>备份下载</button>
+  </nav>
+</aside>
+<main>
+<section id="info" class="on">
+  <h2>设备信息</h2>
+  <p class="hint">板子此刻的状态。</p>
+  <div class="card"><div class="gr" id="infogrid"><div class="stat">读取中…</div></div></div>
+  <div class="card">
+    <div id="infotbl"></div>
+  </div>
+</section>
+
+<section id="flash">
+  <h2>日常刷机</h2>
+  <p class="hint">把固件写入 NAND。上传一个 sysupgrade 镜像（自动拆出内核和根文件系统），
+    或分别上传内核 vmlinux.itb（FIT）与根文件系统（squashfs）；勾选“保留设置”只换内核、
+    不动 rootfs_data，系统配置保留，否则整片重建。</p>
+  <div class="card">
+    <div class="row">
+      <label class="btn"><svg class=ic viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>选 sysupgrade 镜像（单文件）<input type=file id=fsu></label>
+      <span class="file" id=fsun></span>
+    </div>
+    <div class="row">
+      <label class="btn"><svg class=ic viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>选择内核（vmlinux.itb）<input type=file id=fk></label>
+      <span class="file" id=fkn></span>
+    </div>
+    <div class="row">
+      <label class="btn"><svg class=ic viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>选择根文件系统（squashfs）<input type=file id=fr></label>
+      <span class="file" id=frn></span>
+    </div>
+    <div class="row">
+      <label class="chk"><input type=checkbox id=keep>保留设置（只换内核）</label>
+    </div>
+    <div class="row">
+      <button class="btn pri" id=flashgo><svg class=ic viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>上传并刷写</button>
+      <button class="btn danger" id=flashrb style="display:none">写好了，重启</button>
+    </div>
+    <div class="prog" id=flashp style="display:none"><i></i></div>
+    <div class="stat" id=flashst></div>
+    <div class="log" id=flashlog style="display:none"></div>
+  </div>
+</section>
+
+<section id="try">
+  <h2>试跑固件</h2>
+  <p class="hint">把 FIT 镜像直接从内存启动，不写闪存。起不来就断电重启，
+    一切照旧——试错零代价。</p>
+  <div class="card">
+    <div class="row">
+      <label class="btn"><svg class=ic viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>选择镜像（FIT / itb）<input type=file id=ft></label>
+      <span class="file" id=ftn></span>
+    </div>
+    <div class="row"><button class="btn pri" id=trygo><svg class=ic viewBox="0 0 24 24"><path d="M5 3l14 9-14 9V3z"/></svg>从内存启动</button></div>
+    <div class="stat" id=tryst></div>
+  </div>
+</section>
+
+<section id="bios">
+  <h2>引导升级</h2>
+  <p class="hint">替换 NOR 里的 U-Boot。上传前按本机三段式引导链逐级校验，
+    只写 u-boot 分区，不动环境和出厂数据；写完回读核对。CPU 频率由镜像决定：
+    uboot2026-880 / -1000 / -1200 对应 880 / 1000 / 1200 MHz，当前
+    <span id=curgrade>—</span>。</p>
+  <div class="card">
+    <div class="row">
+      <label class="btn"><svg class=ic viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>选择 U-Boot 镜像<input type=file id=fb></label>
+      <span class="file" id=fbn></span>
+    </div>
+    <div class="row"><button class="btn pri" id=biosgo>写入引导分区</button></div>
+    <div class="prog" id=biosp style="display:none"><i></i></div>
+    <div class="stat" id=biosst></div>
+    <div class="log" id=bioslog style="display:none"></div>
+  </div>
+</section>
+
+<section id="factory">
+  <h2>出厂数据</h2>
+  <p class="hint">factory / u-boot-env 分区的整分区写入，用“备份下载”里保存的文件原样恢复。
+    MAC 地址就在 factory 里——写错就找不回来了。</p>
+  <div class="warnbox">先在“备份下载”里留一份当前 factory，再动手。</div>
+  <div class="card">
+    <div class="row">
+      <label class="btn"><svg class=ic viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>选择分区镜像<input type=file id=ff></label>
+      <span class="file" id=ffn></span>
+    </div>
+    <div class="row">
+      <select id=ftgt class="btn">
+        <option value="factory">factory（出厂数据 / MAC）</option>
+        <option value="env">u-boot-env（环境变量）</option>
+      </select>
+      <button class="btn danger" id=factgo>写入该分区</button>
+    </div>
+    <div class="prog" id=factp style="display:none"><i></i></div>
+    <div class="stat" id=factst></div>
+    <div class="log" id=factlog style="display:none"></div>
+  </div>
+</section>
+
+<section id="console">
+  <h2>串口调试</h2>
+  <p class="hint">上面输入命令，下面实时看输出。TTL 串口同时可见。</p>
+  <div class="row">
+    <input type=text id=conin placeholder="输入命令，回车执行" spellcheck=false
+      style="flex:1;min-width:200px;background:var(--panel2);border:1px solid var(--line);
+      border-radius:7px;padding:7px 12px;color:var(--tx);font-family:var(--mono);font-size:13px">
+    <button class="btn pri" id=congo>执行</button>
+    <button class="btn" id="logclr">从头看</button>
+  </div>
+  <div class="log" id="logbox" style="max-height:520px">…</div>
+</section>
+
+<section id="backup">
+  <h2>备份下载</h2>
+  <p class="hint">UBI 卷与 NOR 分区，点击即下载。刷任何东西之前先备一份 factory。</p>
+  <div class="card" id=bkv><div class="stat">读取中…</div></div>
+</section>
+</main>
+<div id="rb-overlay"><div class="spinner"></div>
+<div id="rb-text">正在重启</div>
+<div id="rb-sub">请使用固件管理地址登录</div></div>
+<div id="hb"><span class="dot" id=hbd></span><span id=hbt>连接中</span>
+<button class="btn danger" id="rbtop"><svg class=ic viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M20 11A8 8 0 1 0 20 13M20 4v7h-7"/></svg>重启</button></div>
+<script>
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var hbDead=0,wrT=0,logT=0,logFrom=0;
+
+var nav=$('nav');
+nav.addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  [].forEach.call(nav.querySelectorAll('button'),function(x){x.classList.toggle('on',x===b)});
+  [].forEach.call(document.querySelectorAll('section'),function(s){s.classList.toggle('on',s.id===b.dataset.s)});
+  if(b.dataset.s==='backup')loadBackup();
+  if(b.dataset.s==='info')loadInfo();
+});
+
+function hb(){
+  fetch('/ping').then(function(r){return r.json()}).then(function(d){
+    hbDead=0;
+    var b=$('hbd');
+    if(d.busy){b.className='dot busy';$('hbt').textContent='正在写入'}
+    else{b.className='dot ok';$('hbt').textContent='设备在线'}
+  }).catch(function(){
+    if(++hbDead>=2){$('hbd').className='dot dead';$('hbt').textContent='设备无响应'}
+  });
+}
+
+function pick(id,name){$(id).addEventListener('change',function(){
+  $(name).textContent=this.files[0]?this.files[0].name+'（'+fmt(this.files[0].size)+'）':'';
+})}
+pick('fsu','fsun');pick('fk','fkn');pick('fr','frn');pick('ft','ftn');pick('fb','fbn');pick('ff','ffn');
+function fmt(n){return n>=1048576?(n/1048576).toFixed(1)+' MB':(n/1024).toFixed(1)+' KB'}
+
+function upload(form,prog,st,log,after){
+  var fd=new FormData();
+  for(var k in form)fd.append(k,form[k]);
+  var xhr=new XMLHttpRequest();
+  xhr.open('POST','/upload');
+  prog.style.display='block';st.className='stat';st.textContent='上传中…';
+  log.style.display='none';
+  xhr.upload.onprogress=function(e){if(e.lengthComputable)
+    prog.firstElementChild.style.width=(e.loaded/e.total*100)+'%'};
+  xhr.onload=function(){
+    if(xhr.status!==200){
+      prog.style.display='none';
+      try{var j=JSON.parse(xhr.responseText)}catch(e){}
+      st.className='stat err';st.textContent=(j&&j.err)?j.err:('上传被拒绝（'+xhr.status+'）');
+      return;
+    }
+    st.textContent='已收下，写入开始…';
+    prog.firstElementChild.style.width='100%';
+    pollWr(0,prog,st,log,after);
+  };
+  xhr.onerror=function(){st.className='stat err';st.textContent='网络中断'};
+  xhr.send(fd);
+}
+
+var wrStep={s:'▶ ',r:'✓ ',f:'✗ ',o:'· '};
+function pollWr(from,prog,st,log,after){
+  clearInterval(wrT);
+  wrT=setInterval(function(){
+    fetch('/wr?from='+from).then(function(r){return r.text()}).then(function(t){
+      var nl=t.indexOf('\n');
+      var head=t.slice(0,nl).split(' ');
+      var body=t.slice(nl+1);
+      from=+head[0];
+      if(body){
+        log.style.display='block';
+        body.split('\n').forEach(function(l){
+          if(!l)return;
+          var c=l[0],span=document.createElement('span');
+          span.className=c;span.textContent=wrStep[c]+l.slice(2)+'\n';
+          log.appendChild(span);log.scrollTop=log.scrollHeight;
+        });
+      }
+      var state=head[1];
+      if(state==='run'){st.textContent='写入中…';return}
+      clearInterval(wrT);
+      prog.style.display='none';
+      if(state==='ok'){st.className='stat';st.textContent='写入完成，回读核对一致';if(after)after(true)}
+      else{st.className='stat err';st.textContent='写入失败，详见下方日志与串口';if(after)after(false)}
+    }).catch(function(){clearInterval(wrT);st.className='stat err';st.textContent='写入中失去联系'});
+  },700);
+}
+
+$('flashgo').onclick=function(){
+  var k=$('fk').files[0],r=$('fr').files[0],su=$('fsu').files[0],keep=$('keep').checked;
+  if(!su){
+    if(!keep&&!k){say('flashst','请选择内核镜像、sysupgrade 镜像，或勾选“保留设置”');return}
+    if(!r){say('flashst','请选择根文件系统镜像或 sysupgrade 镜像');return}
+  }
+  $('flashlog').textContent='';
+  var form=su?{action:'firmware',sysupgrade:su}:{action:'firmware',rootfs:r};
+  if(!su&&k)form.kernel=k;
+  if(keep)form.keep='1';
+  upload(form,$('flashp'),$('flashst'),$('flashlog'),function(ok){
+    if(ok)$('flashrb').style.display='inline-flex';
+  });
+};
+$('flashrb').onclick=function(){reboot($('flashst'))};
+
+$('trygo').onclick=function(){
+  var f=$('ft').files[0];
+  if(!f){say('tryst','请选择 FIT 镜像');return}
+  say('tryst','上传中，不写闪存…');
+  var fd=new FormData();fd.append('action','try');fd.append('image',f);
+  var xhr=new XMLHttpRequest();xhr.open('POST','/upload');
+  xhr.onload=function(){
+    try{var j=JSON.parse(xhr.responseText)}catch(e){}
+    if(xhr.status===200)say('tryst','已启动。镜像若没能起来，断电重启即可');
+    else say('tryst',(j&&j.err)||('被拒绝：'+xhr.status),'err');
+  };
+  xhr.send(fd);
+};
+
+$('biosgo').onclick=function(){
+  var f=$('fb').files[0];
+  if(!f){say('biosst','请选择 U-Boot 镜像');return}
+  $('bioslog').textContent='';
+  upload({action:'bios',image:f},$('biosp'),$('biosst'),$('bioslog'),function(ok){
+    if(ok)say('biosst','写入完成，回读核对一致。重启后生效');
+  });
+};
+
+$('factgo').onclick=function(){
+  var f=$('ff').files[0];
+  if(!f){say('factst','请选择分区镜像');return}
+  $('factlog').textContent='';
+  upload({action:'raw',target:$('ftgt').value,image:f},
+    $('factp'),$('factst'),$('factlog'),function(ok){
+    if(ok)say('factst','写入完成，回读核对一致');
+  });
+};
+
+function loadBackup(){
+  fetch('/info').then(function(r){return r.json()}).then(function(d){
+    var h='',vols=(d.ubi&&d.ubi.vols)||[];
+    if(vols.length){
+      h+='<table><tr><td colspan=2 style="color:var(--tx)">UBI 卷</td></tr>';
+      vols.forEach(function(v){
+        h+='<tr><td>'+esc(v.name)+'</td><td class=v><a href="/dump?vol='+
+          encodeURIComponent(v.name)+'">下载</a>　'+fmt(v.used)+
+          ' / '+fmt(v.size)+'（'+v.type+'）</td></tr>';
+      });
+      h+='</table>';
+    }
+    var parts=(d.mtd||[]).filter(function(m){return m.part});
+    if(parts.length){
+      h+='<table><tr><td colspan=2 style="color:var(--tx)">NOR 分区</td></tr>';
+      parts.forEach(function(p){
+        h+='<tr><td>'+esc(p.name)+'</td><td class=v><a href="/dump?nor='+
+          encodeURIComponent(p.name)+'">下载</a>　'+fmt(p.size)+'</td></tr>';
+      });
+      h+='</table>';
+    }
+    $('bkv').innerHTML=h||'<div class="stat">没有可下载的卷或分区</div>';
+  }).catch(function(){$('bkv').innerHTML='<div class="stat err">读取失败</div>'});
+}
+
+function loadInfo(){
+  fetch('/info').then(function(r){return r.json()}).then(function(d){
+    var tiles=[
+      ['机型',d.model],
+      ['CPU',d.cpu?d.cpu+' MHz':'—'],
+      ['内存',fmt(d.ram)],
+      ['MAC','<span style="font-size:12px">'+d.mac+'</span>'],
+    ];
+    $('infogrid').innerHTML=tiles.map(function(t){
+      return '<div><div class="klabel">'+t[0]+'</div><div class="kval">'+t[1]+'</div></div>'}).join('');
+    var rows=[
+      ['U-Boot','<span style="font-size:11px">'+esc(d.uboot)+'</span>'],
+      ['本页地址',d.ip+' / '+d.mask],
+      ['上传上限',fmt(d.uploadmax)],
+    ];
+    var vols=(d.ubi&&d.ubi.vols)||[];
+    if(vols.length){
+      rows.push(['UBI 卷',vols.map(function(v){
+        return v.name+'（'+fmt(v.used)+'）';}).join('<br>')]);
+    }
+    rows.push(['闪存',(d.mtd||[]).map(function(m){
+      return m.name+' '+fmt(m.size)+(m.part?'':'（整片）');}).join('<br>')]);
+    $('infotbl').innerHTML='<table>'+rows.map(function(r){
+      return '<tr><td>'+r[0]+'</td><td class=v>'+r[1]+'</td></tr>'}).join('')+'</table>';
+  }).catch(function(){$('infogrid').innerHTML='<div class="stat err">读取失败</div>'});
+}
+
+function startLog(){
+  clearInterval(logT);
+  logT=setInterval(function(){
+    fetch('/log?from='+logFrom).then(function(r){return r.text()}).then(function(t){
+      var nl=t.indexOf('\n');if(nl<0)return;
+      var body=t.slice(nl+1);
+      if(!body)return;
+      if(logFrom===0)$('logbox').textContent='';
+      logFrom=+t.slice(0,nl);
+      var b=$('logbox');
+      b.textContent+=body;b.scrollTop=b.scrollHeight;
+    }).catch(function(){});
+  },2000);
+}
+$('logclr').onclick=function(){logFrom=0;$('logbox').textContent='…'};
+
+$('rbtop').onclick=function(){reboot()};
+function reboot(st){
+  if(st)st.textContent='已发送重启指令';
+  fetch('/reboot').then(function(){}).catch(function(){});
+  $('rb-overlay').classList.add('on');
+  hbDead=99;
+  var wait=function(){
+    fetch('/ping',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+      $('rb-sub').textContent='板子已回来，正在刷新…';
+      setTimeout(function(){location.reload()},600);
+    }).catch(function(){
+      setTimeout(wait,1200);
+    });
+  };
+  setTimeout(wait,2500);
+}
+
+function say(id,msg,cls){var e=$(id);e.className='stat'+(cls?' '+cls:'');e.textContent=msg}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+hb();setInterval(hb,3000);loadInfo();startLog();
+$('congo').onclick=conrun;
+$('conin').addEventListener('keydown',function(e){if(e.key==='Enter')conrun()});
+function conrun(){
+  var cmd=$('conin').value.trim();
+  if(!cmd)return;
+  var b=$('logbox');
+  if(b.textContent=='…')b.textContent='';
+  b.textContent+='=> '+cmd+'\n';
+  b.scrollTop=b.scrollHeight;
+  $('conin').value='';
+  fetch('/console',{method:'POST',body:cmd}).then(function(r){return r.text()})
+    .then(function(t){
+      b.textContent+=t;
+      if(t[t.length-1]!='\n')b.textContent+='\n';
+      b.scrollTop=b.scrollHeight;
+    }).catch(function(){
+      b.textContent+='（连接断开——命令可能没有返回）\n';
+      b.scrollTop=b.scrollHeight;
+    });
+}
+fetch('/info').then(function(r){return r.json()}).then(function(d){if(d.cpu)$('curgrade').textContent=d.cpu+' MHz'});
+</script>
+</body>
+</html>

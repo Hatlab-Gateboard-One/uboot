@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * Sandbox device tree for exercising net/httpd.c end to end on a host.
+ *
+ * It mirrors the board this server targets, at a scale a host can live
+ * with:
+ *
+ *   - a raw-Ethernet interface bridged onto a real host interface, so
+ *     a browser on the same machine talks to the real TCP stack;
+ *   - the sandbox's file backed SPI NOR (2 MiB, from sandbox.dtsi) with
+ *     a bootloader, an environment and a factory partition on it;
+ *   - a raw NAND of the same geometry as the board's (128 MiB, 2 KiB
+ *     pages, 128 KiB erase blocks) holding one UBI partition.
+ *
+ * The MAC is locally administered and its last byte matches the test
+ * address (192.168.1.249 -> 0xf9), so the host's ARP cache stays sane
+ * across runs.  Everything not mentioned is stock sandbox.
+ */
+
+/dts-v1/;
+
+#include "sandbox.dts"
+
+/ {
+	aliases {
+		eth0 = &eth_raw;
+	};
+
+	eth_raw: eth-raw@1 {
+		compatible = "sandbox,eth-raw";
+		reg = <0 1>;
+		host-raw-interface = "eth0";
+		mac-address = [02 00 00 00 02 f9];
+	};
+
+	nand-controller {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		compatible = "sandbox,nand";
+
+		/*
+		 * The geometry the emulator's own device-model tests run with:
+		 * small pages, Hamming soft ECC, an OOB size the raw NAND core
+		 * has a layout for.  The page-programming limit of one write
+		 * per page is worked around from the environment
+		 * (web_uboot_vid_off=512), which only the tests set.
+		 */
+		nand@0 {
+			reg = <0>;
+			nand-ecc-mode = "soft";
+			sandbox,id = [00 e3];
+			sandbox,erasesize = <(8 * 1024)>;
+			sandbox,oobsize = <16>;
+			sandbox,pagesize = <512>;
+			sandbox,pages = <0x2000>;
+			sandbox,err-count = <0>;
+			sandbox,err-step-size = <512>;
+		};
+	};
+};
